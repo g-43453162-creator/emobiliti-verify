@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pengesahan Surat - eMOBILITI 2.0</title>
+  
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Google Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f4f6f9; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    .verify-card { border-radius: 1rem; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: none; max-width: 500px; width: 100%; overflow: hidden; }
+    .status-header { padding: 30px 20px; text-align: center; color: white; }
+    .status-valid { background-color: #198754; }
+    .status-invalid { background-color: #dc3545; }
+    .status-loading { background-color: #0d6efd; }
+    .details-row { border-bottom: 1px solid #eee; padding: 10px 0; }
+    .details-row:last-child { border-bottom: none; }
+    .detail-label { font-size: 0.85rem; color: #6c757d; font-weight: 600; text-transform: uppercase; margin-bottom: 2px; }
+    .detail-value { font-weight: 500; color: #212529; }
+  </style>
+</head>
+<body>
+
+  <div class="container px-3">
+    <div class="card verify-card mx-auto">
+      
+      <div id="statusHeader" class="status-header status-loading">
+        <div id="loadingIcon" class="spinner-border text-light mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+        <i id="successIcon" class="bi bi-check-circle-fill d-none mb-2" style="font-size: 3.5rem;"></i>
+        <i id="errorIcon" class="bi bi-x-circle-fill d-none mb-2" style="font-size: 3.5rem;"></i>
+        <h3 id="statusTitle" class="fw-bold mb-1">Mengesahkan Surat...</h3>
+        <p id="statusDesc" class="mb-0 opacity-75">Sila tunggu sebentar.</p>
+      </div>
+      
+      <div class="card-body p-4 bg-white">
+          <div class="text-center mb-4 pb-3 border-bottom">
+              <h5 class="fw-bold text-primary mb-0">eMOBILITI 2.0</h5>
+              <small class="text-muted">Sistem Pengesahan Dokumen Digital</small>
+          </div>
+
+          <div id="detailsContainer" class="d-none">
+             <!-- Data Dinamik -->
+          </div>
+          
+          <div id="errorContainer" class="d-none text-center py-4">
+              <p class="text-muted mb-0">Dokumen ini tidak dapat disahkan dalam pangkalan data kami. Ia mungkin telah dibatalkan atau palsu.</p>
+          </div>
+      </div>
+      
+      <div class="card-footer bg-light text-center py-3">
+          <small class="text-muted">&copy; 2026 Pejabat Pendidikan Daerah Kota Bharu</small>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // URL rasmi Web App Google Apps Script anda (Pastikan Deployment: Execute as Me, Who has access: Anyone)
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwMvl79Df93DoO29hJrO-M11NzJuhpJDd723gnXSZN4kxaErs5xWinMIE5WEZVxKdViMw/exec";
+
+    // Ambil parameter ?id=... terus daripada URL pelayar
+    const urlParams = new URLSearchParams(window.location.search);
+    const verifyId = (urlParams.get('id') || '').trim();
+
+    window.onload = async function() {
+        if (!verifyId) {
+            tunjukRalat("ID Tidak Sah", "Tiada parameter ID pengesahan ditemui pada pautan.");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${GAS_API_URL}?action=verify&id=${encodeURIComponent(verifyId)}`);
+            if (!response.ok) {
+                throw new Error("Pelayan tidak dapat dihubungi (" + response.status + ")");
+            }
+            const res = await response.json();
+
+            if (res && res.success && res.data) {
+                tunjukSah(res.data);
+            } else {
+                tunjukRalat("SURAT TIDAK SAH", res && res.message ? res.message : "Rekod tidak dijumpai.");
+            }
+        } catch (error) {
+            tunjukRalat("Ralat Sambungan", "Gagal menghubungi pelayan pengesahan. Sila cuba sebentar lagi.");
+            console.error("Ralat verify:", error);
+        }
+    };
+
+    function tunjukSah(data) {
+        document.getElementById('statusHeader').className = 'status-header status-valid';
+        document.getElementById('loadingIcon').classList.add('d-none');
+        document.getElementById('successIcon').classList.remove('d-none');
+        document.getElementById('statusTitle').innerText = 'Surat Sah';
+        document.getElementById('statusDesc').innerText = 'Rekod disahkan dalam sistem';
+        
+        const container = document.getElementById('detailsContainer');
+        const adalahPPKI = (String(data.KATEGORI_PERMOHONAN || '').toUpperCase() === 'PPKI') || (data.NO_KAD_OKU && data.NO_KAD_OKU !== '-');
+        const barisOKU = adalahPPKI
+            ? `<div class="details-row">
+                <div class="detail-label">Kategori &amp; No. Kad OKU</div>
+                <div class="detail-value fw-bold text-primary">${data.KATEGORI_OKU || '-'} (${data.NO_KAD_OKU || '-'})</div>
+               </div>`
+            : '';
+
+        container.innerHTML = `
+            <div class="details-row">
+                <div class="detail-label">Nama Penuh Murid</div>
+                <div class="detail-value fw-bold text-dark fs-6">${data.NAMA_MURID || '-'}</div>
+            </div>
+            <div class="details-row">
+                <div class="detail-label">No. Kad Pengenalan / Sijil Lahir</div>
+                <div class="detail-value fw-bold font-monospace">${data.NO_KP || '-'}</div>
+            </div>
+            ${barisOKU}
+            <div class="details-row">
+                <div class="detail-label">ID Pengesahan Sistem</div>
+                <div class="detail-value text-primary font-monospace">${data.ID_SISTEM || '-'}</div>
+            </div>
+            <div class="details-row">
+                <div class="detail-label">No. Rujukan Surat</div>
+                <div class="detail-value fw-bold">${data.NO_RUJUKAN || '-'}</div>
+            </div>
+            <div class="details-row">
+                <div class="detail-label">Tarikh Kelulusan</div>
+                <div class="detail-value">${data.TARIKH_SURAT || '-'}</div>
+            </div>
+            <div class="details-row">
+                <div class="detail-label">Sekolah Asal</div>
+                <div class="detail-value">${data.SEKOLAH_ASAL || '-'}</div>
+            </div>
+            <div class="details-row">
+                <div class="detail-label">Sekolah Diluluskan (Penempatan)</div>
+                <div class="detail-value text-success fw-bold">${data.SEKOLAH_BAHARU || '-'}</div>
+            </div>
+            <div class="details-row border-0 pb-0">
+                <div class="detail-label">Status Kelulusan</div>
+                <div class="detail-value"><span class="badge bg-success px-3 py-2">${data.STATUS || 'LULUS'}</span></div>
+            </div>
+        `;
+        
+        container.classList.remove('d-none');
+    }
+
+    function tunjukRalat(tajuk, sebab) {
+        document.getElementById('statusHeader').className = 'status-header status-invalid';
+        document.getElementById('loadingIcon').classList.add('d-none');
+        document.getElementById('errorIcon').classList.remove('d-none');
+        document.getElementById('statusTitle').innerText = tajuk;
+        document.getElementById('statusDesc').innerText = sebab || 'Rekod tidak dijumpai';
+        
+        const errContainer = document.getElementById('errorContainer');
+        if (sebab) {
+            errContainer.innerHTML = `<p class="text-danger fw-semibold small mb-2">${sebab}</p><p class="text-muted small mb-0">Dokumen ini tidak dapat disahkan dalam pangkalan data kami. Ia mungkin telah dibatalkan atau belum diluluskan.</p>`;
+        }
+        errContainer.classList.remove('d-none');
+    }
+  </script>
+</body>
+</html>
